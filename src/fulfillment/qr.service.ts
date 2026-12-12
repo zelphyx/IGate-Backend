@@ -12,4 +12,12 @@ export class QrService {
       errorCorrectionLevel: 'M',
     });
   }
+
+  toDataUrl(payload: string): Promise<string> {
+    return QRCode.toDataURL(payload, {
+      width: 512,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+    });
+  }
 }

@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
-import { REKAP_STATUS, TICKET_PAYMENT_STATUS, TICKET_STATUS, VOUCHER_STATUS } from '../common/constants';
+import {
+  INVITATION_STATUS,
+  REKAP_STATUS,
+  TICKET_PAYMENT_STATUS,
+  TICKET_STATUS,
+  VOUCHER_STATUS,
+} from '../common/constants';
 import { PrismaService } from '../prisma/prisma.module';
 
 export interface StatsResult {
@@ -17,6 +23,7 @@ export interface StatsResult {
   pendapatan: { total: string; hariIni: string };
   sisaKuota: number;
   voucher: { aktif: number; terpakai: number };
+  undangan: { total: number; issued: number; checkin: number };
   perAngkatan: PerAngkatanRow[];
 }
 
@@ -63,6 +70,8 @@ export class StatsService {
       used,
       voucherAktif,
       voucherTerpakai,
+      undanganIssued,
+      undanganCheckedIn,
     ] = await this.prisma.$transaction([
       this.prisma.tiket.count({ where: { statusPembayaran: TICKET_PAYMENT_STATUS.UNPAID } }),
       this.prisma.tiket.count({
@@ -84,6 +93,8 @@ export class StatsService {
       }),
       this.prisma.voucher.count({ where: { status: VOUCHER_STATUS.AKTIF } }),
       this.prisma.voucher.count({ where: { status: VOUCHER_STATUS.TERPAKAI } }),
+      this.prisma.tiketUndangan.count({ where: { statusTiket: INVITATION_STATUS.ISSUED } }),
+      this.prisma.tiketUndangan.count({ where: { statusTiket: INVITATION_STATUS.CHECKED_IN } }),
     ]);
 
     const fmt = (v: Prisma.Decimal | null) => v?.toString() ?? '0';
@@ -100,6 +111,11 @@ export class StatsService {
       pendapatan: { total: fmt(rekapTotal._sum.nominal), hariIni: fmt(rekapHariIni._sum.nominal) },
       sisaKuota: Math.max(maxTickets - used, 0),
       voucher: { aktif: voucherAktif, terpakai: voucherTerpakai },
+      undangan: {
+        total: undanganIssued + undanganCheckedIn,
+        issued: undanganIssued,
+        checkin: undanganCheckedIn,
+      },
       perAngkatan: await this.perAngkatan(),
     };
   }

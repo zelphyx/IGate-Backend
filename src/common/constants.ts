@@ -24,6 +24,17 @@ export const TICKET_STATUS = {
   CHECKED_IN: 'CHECKED_IN',
 } as const;
 
+export const INVITATION_STATUS = {
+  ISSUED: 'ISSUED',
+  CHECKED_IN: 'CHECKED_IN',
+  REVOKED: 'REVOKED',
+} as const;
+
+export const TICKET_TYPE = {
+  REGULER: 'REGULER',
+  UNDANGAN: 'UNDANGAN',
+} as const;
+
 export const VOUCHER_STATUS = {
   PENDING: 'PENDING',
   AKTIF: 'AKTIF',

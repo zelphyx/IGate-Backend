@@ -16,6 +16,6 @@ import { MailService } from './mail.service';
   imports: [BullModule.registerQueue({ name: QUEUE_NAME })],
   controllers: [FulfillmentAdminController],
   providers: [FulfillmentService, FulfillmentProcessor, QrService, PdfService, MailService],
-  exports: [FulfillmentService],
+  exports: [FulfillmentService, QrService, PdfService],
 })
 export class FulfillmentModule {}

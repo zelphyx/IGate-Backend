@@ -20,6 +20,7 @@ import { FulfillmentModule } from './fulfillment/fulfillment.module';
 import { VouchersModule } from './vouchers/vouchers.module';
 import { CheckinModule } from './checkin/checkin.module';
 import { RekapStatsModule } from './rekap/rekap-stats.module';
+import { InvitationsModule } from './invitations/invitations.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { buildThrottlerOptions } from './common/throttler.config';
@@ -64,6 +65,7 @@ import { buildThrottlerOptions } from './common/throttler.config';
     FulfillmentModule,
     CheckinModule,
     RekapStatsModule,
+    InvitationsModule,
   ],
   providers: [
     // Guard global berurutan: JWT → role → rate limit (FR-1.2)

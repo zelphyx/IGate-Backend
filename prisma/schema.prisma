@@ -14,11 +14,32 @@ model Admin {
   passwordHash String    @db.VarChar(255) @map("password_hash")
   role         String    @db.VarChar(30)
   createdAt    DateTime  @default(now()) @map("created_at")
-  checkins     Tiket[]   @relation("CheckedInBy")
-  vouchers     Voucher[] @relation("DibuatOleh")
-  rekap        Rekap[]
+  checkins           Tiket[]         @relation("CheckedInBy")
+  vouchers           Voucher[]       @relation("DibuatOleh")
+  rekap              Rekap[]
+  invitationsCreated TiketUndangan[] @relation("UndanganDibuatOleh")
+  invitationsChecked TiketUndangan[] @relation("UndanganCheckedInBy")
 
   @@map("admin")
+}
+
+model TiketUndangan {
+  id             Int       @id @default(autoincrement())
+  nama           String    @db.VarChar(100)
+  instansi       String?   @db.VarChar(150)
+  keterangan     String?   @db.VarChar(255)
+  kodeTiket      String    @unique @db.VarChar(20) @map("kode_tiket")
+  qrToken        String    @unique @db.VarChar(100) @map("qr_token")
+  statusTiket    String    @db.VarChar(20) @map("status_tiket")
+  dibuatOleh     Int?      @map("dibuat_oleh")
+  pembuat        Admin?    @relation("UndanganDibuatOleh", fields: [dibuatOleh], references: [id])
+  checkedInAt    DateTime? @map("checked_in_at")
+  checkedInBy    Int?      @map("checked_in_by")
+  checkedByAdmin Admin?    @relation("UndanganCheckedInBy", fields: [checkedInBy], references: [id])
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@index([statusTiket])
+  @@map("tiket_undangan")
 }
 
 model Tiket {
