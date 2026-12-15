@@ -196,6 +196,18 @@ describe('PaymentsService (T5)', () => {
         }),
       });
     });
+
+    it('tiket harga khusus IF23 → rekap keterangan ditandai "harga khusus IF23"', async () => {
+      tx.tiket.findUnique.mockResolvedValue(
+        makeTiket({ hargaTiket: '30000.00', kategoriHarga: 'IF23', totalBayar: { toString: () => '30000.00' } }),
+      );
+      await service.markTicketPaid(5, 'QRIS', null, 'Callback Belibayar ref=TRX123');
+      expect(tx.rekap.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          keterangan: 'Callback Belibayar ref=TRX123; harga khusus IF23',
+        }),
+      });
+    });
   });
 
   describe('verifyManualOrder (BR-11)', () => {

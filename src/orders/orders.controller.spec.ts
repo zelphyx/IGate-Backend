@@ -10,6 +10,7 @@ jest.mock('@nestjs/event-emitter', () => ({ EventEmitter2: class EventEmitter2 {
 import { CreateOrderDto } from './dto/create-order.dto';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
+import { PricingService } from './pricing.service';
 import { CreateVoucherDto } from '../vouchers/dto/create-voucher.dto';
 import { ListVouchersQuery } from '../vouchers/vouchers-admin.controller';
 
@@ -30,6 +31,7 @@ describe('OrdersController & DTO normalization', () => {
       controllers: [OrdersController],
       providers: [
         { provide: OrdersService, useValue: { create: createMock } },
+        { provide: PricingService, useValue: { resolve: jest.fn() } },
         { provide: ConfigService, useValue: { get: (k: string) => (k === 'trustCfConnectingIp' ? true : undefined) } },
       ],
     }).compile();

@@ -177,6 +177,9 @@ export class PaymentsService {
           `harga=${tiket.hargaTiket}; voucher=${tiket.kodeVoucher}(${voucher?.nilaiVoucher.toString() ?? '?'}); ` +
           `dibayar=${tiket.totalBayar}`;
       }
+      if (tiket.kategoriHarga) {
+        keteranganRekap = `${keteranganRekap}; harga khusus ${tiket.kategoriHarga}`;
+      }
 
       await tx.rekap.create({
         data: {

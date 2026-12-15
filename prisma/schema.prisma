@@ -50,6 +50,8 @@ model Tiket {
   nomorHp          String    @db.VarChar(20) @map("nomor_hp")
   email            String    @db.VarChar(150)
   hargaTiket       Decimal   @db.Decimal(12, 2) @map("harga_tiket")
+  /// Label harga khusus yang dipakai saat order (mis. "IF23"); null = harga normal TICKET_PRICE.
+  kategoriHarga    String?   @db.VarChar(30) @map("kategori_harga")
   kodeVoucher      String?   @db.VarChar(40) @map("kode_voucher")
   diskon           Decimal   @default(0) @db.Decimal(12, 2)
   totalBayar       Decimal   @db.Decimal(12, 2) @map("total_bayar")
@@ -77,6 +79,20 @@ model Tiket {
   @@index([nim])
   @@index([statusPembayaran])
   @@map("tiket")
+}
+
+/// Daftar NIM yang mendapat harga tiket khusus (mis. angkatan IF23 = 30.000).
+/// Diisi lewat `npm run seed:harga-khusus -- <file.csv> <harga> <label>`.
+model HargaKhusus {
+  id        Int      @id @default(autoincrement())
+  nim       String   @unique @db.VarChar(30)
+  nama      String   @db.VarChar(100)
+  harga     Decimal  @db.Decimal(12, 2)
+  label     String   @db.VarChar(30)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([label])
+  @@map("harga_khusus")
 }
 
 model Voucher {

@@ -1,9 +1,11 @@
 import { HttpException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { OrdersService } from './orders.service';
 import { TurnstileService } from './turnstile.service';
+import { PricingService } from './pricing.service';
 import { PrismaService } from '../prisma/prisma.module';
 import { DiscordService } from '../discord/discord.service';
 import { PaymentsService } from '../payments/payments.service';
@@ -67,6 +69,7 @@ describe('OrdersService (T4+T8)', () => {
     prisma = {
       $transaction: jest.fn((fn: (t: unknown) => Promise<unknown>) => fn(tx)),
       tiket: { findUnique: jest.fn(), update: updateTiket },
+      hargaKhusus: { findUnique: jest.fn().mockResolvedValue(null) },
     };
     doku = {
       createTransaction: jest.fn().mockResolvedValue({
@@ -96,6 +99,7 @@ describe('OrdersService (T4+T8)', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         OrdersService,
+        PricingService,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: { get: (k: string) => CONFIG[k] } },
         { provide: 'BelibayarClient', useValue: doku },
@@ -213,6 +217,7 @@ describe('OrdersService (T4+T8)', () => {
     const mod = await Test.createTestingModule({
       providers: [
         OrdersService,
+        PricingService,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: { get: (k: string) => CONFIG[k] } },
         { provide: 'BelibayarClient', useValue: doku },
@@ -253,6 +258,7 @@ describe('OrdersService (T4+T8)', () => {
     const mod = await Test.createTestingModule({
       providers: [
         OrdersService,
+        PricingService,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: { get: (k: string) => CONFIG[k] } },
         { provide: 'BelibayarClient', useValue: doku },
@@ -277,6 +283,7 @@ describe('OrdersService (T4+T8)', () => {
     const mod = await Test.createTestingModule({
       providers: [
         OrdersService,
+        PricingService,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: { get: (k: string) => CONFIG[k] } },
         { provide: 'BelibayarClient', useValue: doku },
@@ -373,5 +380,62 @@ describe('OrdersService (T4+T8)', () => {
     await expect(service.create({ ...validDto, kodeVoucher: 'IGATE-USE2-2345' })).rejects.toMatchObject({
       response: { code: 'VOUCHER_TERPAKAI' },
     });
+  });
+
+  // ── Harga khusus per NIM (mis. IF23 = 30.000) ─────────────────────────────
+
+  it('NIM terdaftar harga khusus IF23 → hargaTiket 30.000, kategoriHarga IF23, invoice 30.000', async () => {
+    prisma.hargaKhusus.findUnique.mockResolvedValue({ harga: new Prisma.Decimal('30000.00'), label: 'IF23' });
+    const result = await service.create(validDto);
+    expect(prisma.hargaKhusus.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { nim: '2406012123' } }),
+    );
+    expect(tx.tiket.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ hargaTiket: '30000', kategoriHarga: 'IF23', totalBayar: '30000' }),
+      }),
+    );
+    expect(doku.createQrisTransaction).toHaveBeenCalledWith(expect.objectContaining({ amount: 30000 }));
+    expect(result.tiket.kategoriHarga).toBe('IF23');
+  });
+
+  it('NIM tidak terdaftar → harga normal TICKET_PRICE, kategoriHarga null', async () => {
+    await service.create(validDto);
+    expect(tx.tiket.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ hargaTiket: '100000', kategoriHarga: null }),
+      }),
+    );
+    expect(doku.createQrisTransaction).toHaveBeenCalledWith(expect.objectContaining({ amount: 100000 }));
+  });
+
+  it('harga khusus 30.000 + voucher 20.000 → bayar 10.000 (voucher tetap boleh)', async () => {
+    prisma.hargaKhusus.findUnique.mockResolvedValue({ harga: new Prisma.Decimal('30000.00'), label: 'IF23' });
+    vouchers.validateForPurchase.mockResolvedValue({
+      voucher: { id: 1, kodeVoucher: 'IGATE-IF23-2345', nilaiVoucher: '20000', status: 'AKTIF' },
+      diskon: '20000',
+    });
+    const result = await service.create({ ...validDto, kodeVoucher: 'IGATE-IF23-2345' });
+    expect(result.tiket.diskon).toBe('20000.00');
+    expect(result.tiket.totalBayar).toBe('10000.00');
+    expect(doku.createQrisTransaction).toHaveBeenCalledWith(expect.objectContaining({ amount: 10000 }));
+  });
+
+  it('harga khusus 30.000 + voucher 50.000 → bayar 0, langsung lunas via voucher', async () => {
+    prisma.hargaKhusus.findUnique.mockResolvedValue({ harga: new Prisma.Decimal('30000.00'), label: 'IF23' });
+    vouchers.validateForPurchase.mockResolvedValue({
+      voucher: { id: 1, kodeVoucher: 'IGATE-IF23-FULL', nilaiVoucher: '50000', status: 'AKTIF' },
+      diskon: '50000',
+    });
+    prisma.tiket.findUnique.mockResolvedValue({
+      id: 7, nama: 'Budi', nim: '2406012123', nomorHp: '08123456789', email: 'budi@mail.id',
+      totalBayar: '0.00', diskon: '30000.00', statusPembayaran: 'PAID', statusTiket: 'PENDING',
+    });
+    await service.create({ ...validDto, kodeVoucher: 'IGATE-IF23-FULL' });
+    expect(tx.tiket.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ diskon: '30000.00', totalBayar: '0.00' }) }),
+    );
+    expect(doku.createQrisTransaction).not.toHaveBeenCalled();
+    expect(payments.markTicketPaid).toHaveBeenCalledWith(7, 'VOUCHER', null, expect.any(String));
   });
 });

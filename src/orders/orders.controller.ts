@@ -1,11 +1,12 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import type { Request } from 'express';
 import { OrdersService } from './orders.service';
+import { PricingService } from './pricing.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { ClientIpRequest, resolveClientIp } from '../common/utils/client-ip';
@@ -32,6 +33,13 @@ export class PaginationQuery {
   angkatan?: number;
 }
 
+export class HargaQuery {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Matches(/^\d{10,20}$/, { message: 'nim harus 10–20 digit angka.' })
+  nim!: string;
+}
+
 /** View status publik — PII berat dimasking (revisi keamanan 2026-11): nama & NIM tidak utuh. */
 function publicView(tiket: Tiket) {
   return {
@@ -55,6 +63,7 @@ export class OrdersController {
 
   constructor(
     private readonly orders: OrdersService,
+    private readonly pricing: PricingService,
     config: ConfigService,
   ) {
     this.trustCfConnectingIp = config.get<boolean>('trustCfConnectingIp') ?? false;
@@ -80,6 +89,15 @@ export class OrdersController {
       totalBayar: tiket.totalBayar,
       instruksiBayar,
     };
+  }
+
+  @Public()
+  @ApiOperation({ summary: 'Cek harga tiket untuk NIM tertentu (harga khusus mis. IF23) — tanpa data pribadi' })
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @Get('harga')
+  async harga(@Query() query: HargaQuery) {
+    const { harga, kategori } = await this.pricing.resolve(query.nim);
+    return { hargaTiket: harga, hargaKhusus: kategori !== null };
   }
 
   @Public()

@@ -14,6 +14,7 @@ import { isZeroMoney, minMoney, subMoney, addFeePercent } from '../common/utils/
 import { generateKodeTiket } from '../common/utils/kode-tiket';
 import { generatePublicToken } from '../common/utils/public-token';
 import { TurnstileService } from './turnstile.service';
+import { PricingService } from './pricing.service';
 import { DiscordService } from '../discord/discord.service';
 import { BelibayarClient, describeBelibayarError } from '../payments/belibayar/belibayar.types';
 import { PaymentsService } from '../payments/payments.service';
@@ -48,6 +49,7 @@ export class OrdersService {
     private readonly payments: PaymentsService,
     private readonly vouchers: VouchersService,
     private readonly turnstile: TurnstileService,
+    private readonly pricing: PricingService,
   ) {}
 
   async create(dto: CreateOrderDto, options: { captchaToken?: string; ip?: string } = {}): Promise<OrderResult> {
@@ -74,7 +76,7 @@ export class OrdersService {
       );
     }
 
-    const hargaTiket = this.config.get<string>('ticketPrice')!;
+    const { harga: hargaTiket, kategori: kategoriHarga } = await this.pricing.resolve(nim);
     const maxTickets = this.config.get<number>('maxTickets')!;
     const expiryMinutes = this.config.get<number>('paymentExpiryMinutes')!;
 
@@ -92,6 +94,7 @@ export class OrdersService {
       nomorHp,
       email,
       hargaTiket,
+      kategoriHarga,
       maxTickets,
       voucherInfo,
     });
@@ -176,6 +179,7 @@ export class OrdersService {
       email: maskEmail(created.email),
       nomorHp: maskPhone(created.nomorHp),
       totalBayar: created.totalBayar.toString(),
+      ...(created.kategoriHarga ? { hargaKhusus: created.kategoriHarga } : {}),
     });
     // FR-8.2: alert stok menipis (debounce harian di dalam DiscordService) — tanpa await.
     void this.discord.notifyStock();
@@ -195,6 +199,7 @@ export class OrdersService {
       nomorHp: string;
       email: string;
       hargaTiket: string;
+      kategoriHarga: string | null;
       maxTickets: number;
       voucherInfo: { voucherId: number; kode: string; nilai: string } | null;
     },
@@ -258,6 +263,7 @@ export class OrdersService {
             nomorHp: params.nomorHp,
             email: params.email,
             hargaTiket: harga,
+            kategoriHarga: params.kategoriHarga,
             // Kode tampilan unik — collision acak 6 char ditangani retry (P2002 kode_tiket).
             kodeTiket: generateKodeTiket(),
             // Token acak untuk URL status publik — TKT-{id} tidak lagi diekspos (anti-enumerasi).
